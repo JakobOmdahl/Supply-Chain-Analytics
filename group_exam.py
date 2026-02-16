@@ -148,7 +148,6 @@ def capture_constraint_rule(model, f, p):
 model.capture_constraint = Constraint(factories, periods, rule=capture_constraint_rule)
 
 results = SolverFactory("cbc").solve(model)
-results
 
 
 sum_captured = 0
