@@ -65,6 +65,8 @@ pipeline_cost = {
 
 # parameters (constants)
 capture_limitation = 90
+extra_capasity_level1 = 45
+extra_capasity_level2 = 45
 storage_limitation = 40
 pipeline_limitation = 45
 initial_storage = 0
