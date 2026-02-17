@@ -321,5 +321,3 @@ for p in sorted(periods):
 
 print("-" * 77)
 print(f"Sum captured carbon: {sum_captured:.1f} (Minimum: {minimum_carbon_capture})")
-print("Hei sander")
-print("Hei jakob")
