@@ -265,17 +265,15 @@ def solve_task(task):
             factories, pipelines, rule=pipeline_level_rule
         )
 
-    return SolverFactory("cbc").solve(model)
+    SolverFactory("cbc").solve(model)
+    return model
 
 
 result_task1 = solve_task(1)
 result_task2 = solve_task(2)
-
-result_task2
-
-
+print("Task 1")
 print("-" * 77)
-print(f"Total Minimized Cost: {value(model.sum_of_costs):.2f}")
+print(f"Total Minimized Cost: {value(result_task1.sum_of_costs):.2f}")
 print("-" * 77)
 print(
     f"{'Period':<8} | {'Factory':<12} | {'Captured':<10} | {'Stored':<10} | {'To Port A':<12} | {'To Port B':<12}"
@@ -285,10 +283,36 @@ print("-" * 77)
 sum_captured = 0
 for p in sorted(periods):
     for f in sorted(factories):
-        cap = value(model.carbon_capture[f, p])
-        stor = value(model.storage_amount[f, p])
-        pipe_a = value(model.pipeline_amount[f, p, "pa"])
-        pipe_b = value(model.pipeline_amount[f, p, "pb"])
+        cap = value(result_task1.carbon_capture[f, p])
+        stor = value(result_task1.storage_amount[f, p])
+        pipe_a = value(result_task1.pipeline_amount[f, p, "pa"])
+        pipe_b = value(result_task1.pipeline_amount[f, p, "pb"])
+
+        sum_captured += cap
+        print(
+            f"{p:<8} | {naming_factory[f]:<12} | {cap:<10.1f} | {stor:<10.1f} | {pipe_a:<12.1f} | {pipe_b:<12.1f}"
+        )
+
+print("-" * 77)
+print(f"Sum captured carbon: {sum_captured:.1f} (Minimum: {minimum_carbon_capture})")
+print()
+print()
+print("Task 2")
+print("-" * 77)
+print(f"Total Minimized Cost: {value(result_task2.sum_of_costs):.2f}")
+print("-" * 77)
+print(
+    f"{'Period':<8} | {'Factory':<12} | {'Captured':<10} | {'Stored':<10} | {'To Port A':<12} | {'To Port B':<12}"
+)
+print("-" * 77)
+
+sum_captured = 0
+for p in sorted(periods):
+    for f in sorted(factories):
+        cap = value(result_task2.carbon_capture[f, p])
+        stor = value(result_task2.storage_amount[f, p])
+        pipe_a = value(result_task2.pipeline_amount[f, p, "pa"])
+        pipe_b = value(result_task2.pipeline_amount[f, p, "pb"])
 
         sum_captured += cap
         print(
