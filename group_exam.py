@@ -171,3 +171,26 @@ for f in factories:
             print(
                 f"Factory {naming_factory.get(f)} Period {p} Transported in pipe {naming_pipeline.get(t)}: {value(model.pipeline_amount[f, p, t])}"
             )
+
+
+
+print("-" * 77)
+print(f"Total Minimized Cost: {value(model.sum_of_costs):.2f}")
+print("-" * 77)
+print(f"{'Period':<8} | {'Factory':<12} | {'Captured':<10} | {'Stored':<10} | {'To Port A':<12} | {'To Port B':<12}")
+print("-" * 77)
+
+sum_captured = 0
+for p in sorted(periods):
+    for f in sorted(factories):
+        cap = value(model.carbon_capture[f, p])
+        stor = value(model.storage_amount[f, p])
+        pipe_a = value(model.pipeline_amount[f, p, "pa"])
+        pipe_b = value(model.pipeline_amount[f, p, "pb"])
+
+        sum_captured += cap
+        print(f"{p:<8} | {naming_factory[f]:<12} | {cap:<10.1f} | {stor:<10.1f} | {pipe_a:<12.1f} | {pipe_b:<12.1f}")
+
+print("-" * 77)
+print(f"Sum captured carbon: {sum_captured:.1f} (Minimum: {minimum_carbon_capture})")
+
