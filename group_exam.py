@@ -144,7 +144,7 @@ def solve_task(task):
                 for s in storage_level_opt
             )
             + sum(
-                model.pipeline_level[f, t, pi]
+                model.pipeline_level[f, t, pi] * setup_levels_pipeline[pi]["cost"]
                 for t in pipelines
                 for pi in pipeline_level_opt
             )
