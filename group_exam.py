@@ -118,7 +118,10 @@ def solve_task(task):
             factories, pipelines, pipeline_level_opt, domain=Binary
         )
     if task >= 3:
-        model.ship = Var(periods, pipelines, domain=Binary)
+        model.ship = Var(periods, pipelines, domain=NonNegativeIntegers)
+
+        model.amount_shipped = Var(periods, pipelines, domain=NonNegativeReals)
+
         model.port_storage = Var(periods, pipelines, domain=NonNegativeReals)
 
     # objective function (1) task 1
@@ -259,9 +262,17 @@ def solve_task(task):
     def pipeline_level_rule(model, f, t):
         return sum(model.pipeline_level[f, t, pi] for pi in pipeline_level_opt) == 1
 
-    # (10) task 3
+    # (10) task 3 --> kan ikke shippe mer co2 enn kapasiteten til de brukte skipene
     def ship_capacity_rule(model, p, t):
-        return model.ship[p, t] <= ship_capacity
+        return model.amount_shipped[p, t] <= model.ship[p, t] * ship_capacity
+
+    # (11) task 3 --> regne ut mengde CO2 i porten
+    def port_storage_balance_rule(model, p, t):
+        return
+
+    # (12) task 3 --> ikke overskride maks kapasitet per port
+    def port_storage_limitation_rule(model, p, t):
+        return model.port_storage[p, t] <= pipeline_storage_capacity[t]
 
     # All tasks Constraints
     # (2)
@@ -316,6 +327,9 @@ def solve_task(task):
         model.pipeline_level_constraint = Constraint(
             factories, pipelines, rule=pipeline_level_rule
         )
+
+    if task == 3:
+        pass
 
     SolverFactory("cbc").solve(model)
     return model
