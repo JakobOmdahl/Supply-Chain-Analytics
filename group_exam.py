@@ -109,27 +109,28 @@ def solve_task(task):
 
     model.storage_amount = Var(factories, time, domain=NonNegativeReals)
 
-    model.pipeline_amount = Var(factories, time, pipelines, domain=NonNegativeReals)
+    model.pipeline_amount = Var(factories, time, ports, domain=NonNegativeReals)
 
     if task >= 2:
-        model.capture_level = Var(factories, capture_level_opt, domain=Binary)
-        model.storage_level = Var(factories, storage_level_opt, domain=Binary)
-        model.pipeline_level = Var(
-            factories, pipelines, pipeline_level_opt, domain=Binary
-        )
+        model.capture_level = Var(factories, capture_level, domain=Binary)
+        model.storage_level = Var(factories, storage_level, domain=Binary)
+        model.pipeline_level = Var(factories, ports, pipeline_level, domain=Binary)
     if task >= 3:
-        model.ship = Var(time, pipelines, domain=NonNegativeIntegers)
+        model.ship = Var(time, ports, domain=NonNegativeIntegers)
 
-        model.amount_shipped = Var(time, pipelines, domain=NonNegativeReals)
+        model.amount_shipped = Var(time, ports, domain=NonNegativeReals)
 
-        model.port_storage = Var(time, pipelines, domain=NonNegativeReals)
+        model.port_storage = Var(time, ports, domain=NonNegativeReals)
 
     # objective function (1) task 1
     def objective_function_task_1(model):
         return sum(
             model.carbon_capture[f, t] * capture_cost[f]
             + model.storage_amount[f, t] * storage_cost[f]
-            + sum(model.pipeline_amount[f, t, p] * pipeline_cost[f][t] for p in ports)
+            + sum(
+                model.pipeline_amount[f, t, p] * pipeline_transport_cost[f][p]
+                for p in ports
+            )
             for f in factories
             for t in time
         )
@@ -139,22 +140,25 @@ def solve_task(task):
         return sum(
             model.carbon_capture[f, t] * capture_cost[f]
             + model.storage_amount[f, t] * storage_cost[f]
-            + sum(model.pipeline_amount[f, t, p] * pipeline_cost[f][p] for p in ports)
+            + sum(
+                model.pipeline_amount[f, t, p] * pipeline_transport_cost[f][p]
+                for p in ports
+            )
             for f in factories
             for t in time
         ) + sum(
             sum(
-                model.capture_level[f, c] * setup_levels_capture[c]["cost"]
-                for c in capture_level_opt
+                model.capture_level[f, c] * setup_capture[c]["cost"]
+                for c in capture_level
             )
             + sum(
-                model.storage_level[f, s] * setup_levels_storage[s]["cost"]
-                for s in storage_level_opt
+                model.storage_level[f, s] * setup_storage[s]["cost"]
+                for s in storage_level
             )
             + sum(
-                model.pipeline_level[f, p, pi] * setup_levels_pipeline[pi]["cost"]
+                model.pipeline_level[f, p, pi] * setup_pipeline[pi]["cost"]
                 for t in ports
-                for pi in pipeline_level_opt
+                for pi in pipeline_level
             )
             for f in factories
         )
@@ -166,30 +170,31 @@ def solve_task(task):
                 model.carbon_capture[f, t] * capture_cost[f]
                 + model.storage_amount[f, t] * storage_cost[f]
                 + sum(
-                    model.pipeline_amount[f, t, p] * pipeline_cost[f][t] for p in ports
+                    model.pipeline_amount[f, t, p] * pipeline_transport_cost[f][p]
+                    for p in ports
                 )
                 for f in factories
                 for t in time
             )
             + sum(
                 sum(
-                    model.capture_level[f, c] * setup_levels_capture[c]["cost"]
-                    for c in capture_level_opt
+                    model.capture_level[f, c] * setup_capture[c]["cost"]
+                    for c in capture_level
                 )
                 + sum(
-                    model.storage_level[f, s] * setup_levels_storage[s]["cost"]
-                    for s in storage_level_opt
+                    model.storage_level[f, s] * setup_storage[s]["cost"]
+                    for s in storage_level
                 )
                 + sum(
-                    model.pipeline_level[f, p, pi] * setup_levels_pipeline[pi]["cost"]
+                    model.pipeline_level[f, p, pi] * setup_pipeline[pi]["cost"]
                     for p in ports
-                    for pi in pipeline_level_opt
+                    for pi in pipeline_level
                 )
                 for f in factories
             )
             + sum(
-                model.ship[t, p] * transportation_cost[p]
-                + model.port_storage[t, p] * pipeline_storage_cost[p]
+                model.ship[t, p] * shipment_cost[p]
+                + model.port_storage[t, p] * port_cost[p]
                 for p in ports
                 for t in time
             )
