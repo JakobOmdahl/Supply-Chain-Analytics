@@ -397,7 +397,7 @@ def print_solution(task):
 
     print("-" * 77)
     try:
-        test = value(task.capture_level["f1", 1])
+        value(task.capture_level["f1", 1])
         list_factories = ["f1", "f2", "f3"]
         for f in list_factories:
             print(f"For factory {f}:")
