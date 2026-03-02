@@ -149,16 +149,7 @@ def solve_task(task):
 
     # objecitve function (1) task 2
     def objective_function_task_2(model):
-        return sum(
-            model.carbon_capture[f, t] * capture_cost[f]
-            + model.storage_amount[f, t] * storage_cost[f]
-            + sum(
-                model.pipeline_amount[f, t, p] * pipeline_transport_cost[f][p]
-                for p in ports
-            )
-            for f in factories
-            for t in time
-        ) + sum(
+        return objective_function_task_1(model) + sum(
             sum(
                 model.capture_level[f, c] * setup_capture[c]["cost"]
                 for c in capture_levels
@@ -177,39 +168,11 @@ def solve_task(task):
 
     # objective function (1) task 3
     def objective_function_task_3(model):
-        return (
-            sum(
-                model.carbon_capture[f, t] * capture_cost[f]
-                + model.storage_amount[f, t] * storage_cost[f]
-                + sum(
-                    model.pipeline_amount[f, t, p] * pipeline_transport_cost[f][p]
-                    for p in ports
-                )
-                for f in factories
-                for t in time
-            )
-            + sum(
-                sum(
-                    model.capture_level[f, c] * setup_capture[c]["cost"]
-                    for c in capture_levels
-                )
-                + sum(
-                    model.storage_level[f, s] * setup_storage[s]["cost"]
-                    for s in storage_levels
-                )
-                + sum(
-                    model.pipeline_level[f, p, pl] * setup_pipeline[pl]["cost"]
-                    for p in ports
-                    for pl in pipeline_levels
-                )
-                for f in factories
-            )
-            + sum(
-                model.ship[t, p] * shipment_cost[p]
-                + model.port_storage[t, p] * port_cost[p]
-                for p in ports
-                for t in time
-            )
+        return objective_function_task_2(model) + sum(
+            model.ship[t, p] * shipment_cost[p]
+            + model.port_storage[t, p] * port_cost[p]
+            for p in ports
+            for t in time
         )
 
     # constraints
