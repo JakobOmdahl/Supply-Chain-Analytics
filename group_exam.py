@@ -1,15 +1,5 @@
-from pyomo.environ import (
-    Binary,
-    ConcreteModel,
-    Constraint,
-    NonNegativeIntegers,
-    NonNegativeReals,
-    Objective,
-    SolverFactory,
-    Var,
-    minimize,
-    value,
-)
+# from pyomo.environ import ConcreteModel, Constraint, Objective, SolverFactory, Var
+from pyomo.environ import *
 
 ## Task 1
 # Naming for output later:
@@ -149,7 +139,16 @@ def solve_task(task):
 
     # objecitve function (1) task 2
     def objective_function_task_2(model):
-        return objective_function_task_1(model) + sum(
+        return sum(
+            model.carbon_capture[f, t] * capture_cost[f]
+            + model.storage_amount[f, t] * storage_cost[f]
+            + sum(
+                model.pipeline_amount[f, t, p] * pipeline_transport_cost[f][p]
+                for p in ports
+            )
+            for f in factories
+            for t in time
+        ) + sum(
             sum(
                 model.capture_level[f, c] * setup_capture[c]["cost"]
                 for c in capture_levels
@@ -168,11 +167,39 @@ def solve_task(task):
 
     # objective function (1) task 3
     def objective_function_task_3(model):
-        return objective_function_task_2(model) + sum(
-            model.ship[t, p] * shipment_cost[p]
-            + model.port_storage[t, p] * port_cost[p]
-            for p in ports
-            for t in time
+        return (
+            sum(
+                model.carbon_capture[f, t] * capture_cost[f]
+                + model.storage_amount[f, t] * storage_cost[f]
+                + sum(
+                    model.pipeline_amount[f, t, p] * pipeline_transport_cost[f][p]
+                    for p in ports
+                )
+                for f in factories
+                for t in time
+            )
+            + sum(
+                sum(
+                    model.capture_level[f, c] * setup_capture[c]["cost"]
+                    for c in capture_levels
+                )
+                + sum(
+                    model.storage_level[f, s] * setup_storage[s]["cost"]
+                    for s in storage_levels
+                )
+                + sum(
+                    model.pipeline_level[f, p, pl] * setup_pipeline[pl]["cost"]
+                    for p in ports
+                    for pl in pipeline_levels
+                )
+                for f in factories
+            )
+            + sum(
+                model.ship[t, p] * shipment_cost[p]
+                + model.port_storage[t, p] * port_cost[p]
+                for p in ports
+                for t in time
+            )
         )
 
     # constraints
@@ -256,8 +283,14 @@ def solve_task(task):
         )
 
     # (14) task 3
-    def shipped_amount_rule(model, t, p):
-        return model.amount_shipped[t, p] <= model.port_storage[t, p]
+    def total_shipped_rule(model):
+        return sum(model.amount_shipped[t, p] for t in time for p in ports) == sum(
+            model.carbon_capture[f, t] for f in factories for t in time
+        )
+
+    # (14) task 3
+    # def shipped_amount_rule(model, t, p):
+    #     return model.amount_shipped[t, p] <= model.port_storage[t, p]
 
     # All tasks Constraints
     # (2)
@@ -327,10 +360,10 @@ def solve_task(task):
             model.port_storage_definition = Constraint(
                 time, ports, rule=port_storage_balance_rule
             )
-            model.shipped_amount_constraint = Constraint(
-                time, ports, rule=shipped_amount_rule
-            )
-
+            # model.shipped_amount_constraint = Constraint(
+            #     time, ports, rule=shipped_amount_rule
+            # )
+            model.total_shipped_constraint = Constraint(rule=total_shipped_rule)
     SolverFactory("cbc").solve(model)
     return model
 
