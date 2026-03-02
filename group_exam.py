@@ -1,5 +1,15 @@
-# from pyomo.environ import ConcreteModel, Constraint, Objective, SolverFactory, Var
-from pyomo.environ import *
+from pyomo.environ import (
+    Binary,
+    ConcreteModel,
+    Constraint,
+    NonNegativeIntegers,
+    NonNegativeReals,
+    Objective,
+    SolverFactory,
+    Var,
+    minimize,
+    value,
+)
 
 ## Task 1
 # Naming for output later:
