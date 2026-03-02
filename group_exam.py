@@ -1,3 +1,4 @@
+# from pyomo.environ import ConcreteModel, Constraint, Objective, SolverFactory, Var
 from pyomo.environ import *
 
 ## Task 1
@@ -72,9 +73,9 @@ initial_storage = 0
 required_capture = 1700
 
 # Task 2 parameters
-capture_level = {1, 2, 3}
-storage_level = {1, 2, 3}
-pipeline_level = {1, 2, 3, 4}
+capture_levels = {1, 2, 3}
+storage_levels = {1, 2, 3}
+pipeline_levels = {1, 2, 3, 4}
 
 setup_capture = {
     1: {"capacity": 45, "cost": 3000},
@@ -113,9 +114,9 @@ def solve_task(task):
     model.pipeline_amount = Var(factories, time, ports, domain=NonNegativeReals)
 
     if task >= 2:
-        model.capture_level = Var(factories, capture_level, domain=Binary)
-        model.storage_level = Var(factories, storage_level, domain=Binary)
-        model.pipeline_level = Var(factories, ports, pipeline_level, domain=Binary)
+        model.capture_level = Var(factories, capture_levels, domain=Binary)
+        model.storage_level = Var(factories, storage_levels, domain=Binary)
+        model.pipeline_level = Var(factories, ports, pipeline_levels, domain=Binary)
     if task >= 3:
         model.ship = Var(time, ports, domain=NonNegativeIntegers)
 
@@ -150,16 +151,16 @@ def solve_task(task):
         ) + sum(
             sum(
                 model.capture_level[f, c] * setup_capture[c]["cost"]
-                for c in capture_level
+                for c in capture_levels
             )
             + sum(
                 model.storage_level[f, s] * setup_storage[s]["cost"]
-                for s in storage_level
+                for s in storage_levels
             )
             + sum(
                 model.pipeline_level[f, p, pl] * setup_pipeline[pl]["cost"]
                 for p in ports
-                for pl in pipeline_level
+                for pl in pipeline_levels
             )
             for f in factories
         )
@@ -180,16 +181,16 @@ def solve_task(task):
             + sum(
                 sum(
                     model.capture_level[f, c] * setup_capture[c]["cost"]
-                    for c in capture_level
+                    for c in capture_levels
                 )
                 + sum(
                     model.storage_level[f, s] * setup_storage[s]["cost"]
-                    for s in storage_level
+                    for s in storage_levels
                 )
                 + sum(
-                    model.pipeline_level[f, p, pl] * setup_pipeline[pi]["cost"]
+                    model.pipeline_level[f, p, pl] * setup_pipeline[pl]["cost"]
                     for p in ports
-                    for pl in pipeline_level
+                    for pl in pipeline_levels
                 )
                 for f in factories
             )
@@ -202,51 +203,51 @@ def solve_task(task):
         )
 
     # constraints
-    # (2)
+    # (2) all tasks
     def min_capture_rule(model):
         return (
             sum(model.carbon_capture[f, t] for f in factories for t in time)
             >= required_capture
         )
 
-    # (3)
+    # (3) task 1
     def capture_limitation_rule_task1(model, f, t):
         return model.carbon_capture[f, t] <= min(capture_capacity, co2_production[f][t])
 
-    # (3) task2
+    # (3) task 2
     def capture_limitation_rule_task2(model, f, t):
         return model.carbon_capture[f, t] <= sum(
             model.capture_level[f, cl] * setup_capture[cl]["capacity"]
-            for cl in capture_level
+            for cl in capture_levels
         )
 
     # (4) task 2
     def capture_limitation_rule_task2_2(model, f, t):
         return model.carbon_capture[f, t] <= co2_production[f][t]
 
-    # (5)
+    # (5) task 1
     def storage_limitation_rule_task1(model, f, t):
         return model.storage_amount[f, t] <= storage_capacity
 
-    # (5) task2
+    # (5) task 2
     def storage_limitation_rule_task2(model, f, t):
         return model.storage_amount[f, t] <= sum(
             model.storage_level[f, sl] * setup_storage[sl].get("capacity")
-            for sl in storage_level
+            for sl in storage_levels
         )
 
-    # (6)
+    # (6) task 1
     def pipeline_limitation_rule_task1(model, f, t, p):
         return model.pipeline_amount[f, t, p] <= pipeline_capacity
 
-    # (6) task2
+    # (6) task 2
     def pipeline_limitation_rule_task2(model, f, t, p):
         return model.pipeline_amount[f, t, p] <= sum(
             model.pipeline_level[f, p, pl] * setup_pipeline[pl].get("capacity")
-            for pl in pipeline_level
+            for pl in pipeline_levels
         )
 
-    # (7)
+    # (7) all tasks
     def storage_amount_rule(model, f, t):
         return model.storage_amount[f, t] == model.carbon_capture[f, t] + (
             model.storage_amount[f, t - 1] if t > 1 else initial_storage
@@ -254,15 +255,15 @@ def solve_task(task):
 
     # (8) task 2
     def capture_level_rule(model, f):
-        return sum(model.capture_level[f, cl] for cl in capture_level) == 1
+        return sum(model.capture_level[f, cl] for cl in capture_levels) == 1
 
     # (9) task 2
     def storage_level_rule(model, f):
-        return sum(model.storage_level[f, sl] for sl in storage_level) == 1
+        return sum(model.storage_level[f, sl] for sl in storage_levels) == 1
 
     # (10) task 2
     def pipeline_level_rule(model, f, p):
-        return sum(model.pipeline_level[f, p, pl] for pl in pipeline_level) == 1
+        return sum(model.pipeline_level[f, p, pl] for pl in pipeline_levels) == 1
 
     # (11) task 3
     def ship_capacity_rule(model, t, p):
@@ -273,16 +274,15 @@ def solve_task(task):
         return model.port_storage[t, p] <= port_capacity[p]
 
     # (13) task 3
-    def port_storage_balance_rule(model, f, t, p):
+    def port_storage_balance_rule(model, t, p):
         return (
-            model.port_storage[t, p] == model.port_storage[t - 1, p]
-            if p > 1
-            else inital_port_storage
-            + model.pipeline_amount[f, t, p]
+            model.port_storage[t, p]
+            == (model.port_storage[t - 1, p] if t > 1 else inital_port_storage)
+            + sum(model.pipeline_amount[f, t, p] for f in factories)
             - model.amount_shipped[t, p]
         )
 
-    # (14) task 4
+    # (14) task 3
     def shipped_amount_rule(model, t, p):
         return model.amount_shipped[t, p] <= model.port_storage[t, p]
 
@@ -290,7 +290,7 @@ def solve_task(task):
     # (2)
     model.minimum_capture_constraint = Constraint(rule=min_capture_rule)
     # (6)
-    model.capture_constraint = Constraint(factories, time, rule=capture_constraint_rule)
+    model.storage_definition = Constraint(factories, time, rule=storage_amount_rule)
 
     # task 1
     if task == 1:
@@ -309,9 +309,12 @@ def solve_task(task):
             factories, time, ports, rule=pipeline_limitation_rule_task1
         )
 
-    if task == 2:
+    if task >= 2:
         # (1) Objective function
-        model.sum_of_costs = Objective(expr=objective_function_task_2, sense=minimize)
+        if task == 2:
+            model.sum_of_costs = Objective(
+                expr=objective_function_task_2, sense=minimize
+            )
         # (3) (1)
         model.capture_limitation_constraint = Constraint(
             factories, time, rule=capture_limitation_rule_task2
@@ -338,8 +341,22 @@ def solve_task(task):
             factories, ports, rule=pipeline_level_rule
         )
 
-    if task == 3:
-        pass
+        if task == 3:
+            model.sum_of_costs = Objective(
+                expr=objective_function_task_3, sense=minimize
+            )
+            model.ship_capacity_constraint = Constraint(
+                time, ports, rule=ship_capacity_rule
+            )
+            model.port_capacity_constraint = Constraint(
+                time, ports, rule=port_storage_capacity_rule
+            )
+            model.port_storage_definition = Constraint(
+                time, ports, rule=port_storage_balance_rule
+            )
+            model.shipped_amount_constraint = Constraint(
+                time, ports, rule=shipped_amount_rule
+            )
 
     SolverFactory("cbc").solve(model)
     return model
@@ -347,53 +364,73 @@ def solve_task(task):
 
 result_task1 = solve_task(1)
 result_task2 = solve_task(2)
-print("Task 1")
-print("-" * 77)
-print(f"Total Minimized Cost: {value(result_task1.sum_of_costs):.2f}")
-print("-" * 77)
-print(
-    f"{'Period':<8} | {'Factory':<12} | {'Captured':<10} | {'Stored':<10} | {'To Port A':<12} | {'To Port B':<12}"
-)
-print("-" * 77)
+result_task3 = solve_task(3)
 
-sum_captured = 0
-for p in sorted(time):
-    for f in sorted(factories):
-        cap = value(result_task1.carbon_capture[f, p])
-        stor = value(result_task1.storage_amount[f, p])
-        pipe_a = value(result_task1.pipeline_amount[f, p, "pa"])
-        pipe_b = value(result_task1.pipeline_amount[f, p, "pb"])
 
-        sum_captured += cap
-        print(
-            f"{p:<8} | {naming_factory[f]:<12} | {cap:<10.1f} | {stor:<10.1f} | {pipe_a:<12.1f} | {pipe_b:<12.1f}"
-        )
+def print_solution(task):
+    print("-" * 77)
+    print(f"Total Minimized Cost: {value(task.sum_of_costs):.2f}")
+    print("-" * 77)
+    print(
+        f"{'Period':<8} | {'Factory':<12} | {'Captured':<10} | {'Stored':<10} | {'To Port A':<12} | {'To Port B':<12}"
+    )
+    print("-" * 77)
 
-print("-" * 77)
-print(f"Sum captured carbon: {sum_captured:.1f} (Minimum: {minimum_carbon_capture})")
-print()
-print()
-print("Task 2")
-print("-" * 77)
-print(f"Total Minimized Cost: {value(result_task2.sum_of_costs):.2f}")
-print("-" * 77)
-print(
-    f"{'Period':<8} | {'Factory':<12} | {'Captured':<10} | {'Stored':<10} | {'To Port A':<12} | {'To Port B':<12}"
-)
-print("-" * 77)
+    sum_captured = 0
+    for p in sorted(time):
+        for f in sorted(factories):
+            cap = value(task.carbon_capture[f, p])
+            stor = value(task.storage_amount[f, p])
+            pipe_a = value(task.pipeline_amount[f, p, "pa"])
+            pipe_b = value(task.pipeline_amount[f, p, "pb"])
 
-sum_captured = 0
-for p in sorted(time):
-    for f in sorted(factories):
-        cap = value(result_task2.carbon_capture[f, p])
-        stor = value(result_task2.storage_amount[f, p])
-        pipe_a = value(result_task2.pipeline_amount[f, p, "pa"])
-        pipe_b = value(result_task2.pipeline_amount[f, p, "pb"])
+            sum_captured += cap
+            print(
+                f"{p:<8} | {naming_factory[f]:<12} | {cap:<10.1f} | {stor:<10.1f} | {pipe_a:<12.1f} | {pipe_b:<12.1f}"
+            )
 
-        sum_captured += cap
-        print(
-            f"{p:<8} | {naming_factory[f]:<12} | {cap:<10.1f} | {stor:<10.1f} | {pipe_a:<12.1f} | {pipe_b:<12.1f}"
-        )
+    print("-" * 77)
+    try:
+        test = value(task.capture_level["f1", 1])
+        list_factories = ["f1", "f2", "f3"]
+        for f in list_factories:
+            print(f"For factory {f}:")
+            for cl in capture_levels:
+                if value(task.capture_level[f, cl]) == 1:
+                    print(f"Capture Capacity: {setup_capture[cl]['capacity']}")
+            for sl in storage_levels:
+                if value(task.storage_level[f, sl]) == 1:
+                    print(f"Storage Capacity: {setup_storage[sl]['capacity']}")
+            for pl in pipeline_levels:
+                for p in ports:
+                    if value(task.pipeline_level[f, p, pl]) == 1:
+                        print(
+                            f"Pipeline Capacity for pipeline to port {p}: {setup_pipeline[pl]['capacity']}"
+                        )
+            print()
+    except AttributeError or TypeError:
+        pass
+    print()
+    print()
+    try:
+        for p in ports:
+            print(
+                f"Total ships used for port {p}: {sum(value(task.ship[t, p]) for t in time)}"
+            )
 
-print("-" * 77)
-print(f"Sum captured carbon: {sum_captured:.1f} (Minimum: {minimum_carbon_capture})")
+    except AttributeError or TypeError:
+        pass
+    print()
+    print(f"Sum captured carbon: {sum_captured:.1f} (Minimum: {required_capture})")
+    print()
+    print()
+
+
+print("Task 1:")
+print_solution(result_task1)
+
+print("Task 2:")
+print_solution(result_task2)
+
+print("Task 3:")
+print_solution(result_task3)
