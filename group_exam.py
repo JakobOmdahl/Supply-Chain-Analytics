@@ -97,6 +97,7 @@ ship_capacity = 350
 shipment_cost = {"pa": 22000, "pb": 18000}
 port_capacity = {"pa": 400, "pb": 500}
 port_cost = {"pa": 14, "pb": 12}
+inital_port_storage = 0
 
 
 def solve_task(task):
@@ -156,9 +157,9 @@ def solve_task(task):
                 for s in storage_level
             )
             + sum(
-                model.pipeline_level[f, p, pi] * setup_pipeline[pi]["cost"]
-                for t in ports
-                for pi in pipeline_level
+                model.pipeline_level[f, p, pl] * setup_pipeline[pl]["cost"]
+                for p in ports
+                for pl in pipeline_level
             )
             for f in factories
         )
@@ -186,9 +187,9 @@ def solve_task(task):
                     for s in storage_level
                 )
                 + sum(
-                    model.pipeline_level[f, p, pi] * setup_pipeline[pi]["cost"]
+                    model.pipeline_level[f, p, pl] * setup_pipeline[pi]["cost"]
                     for p in ports
-                    for pi in pipeline_level
+                    for pl in pipeline_level
                 )
                 for f in factories
             )
@@ -205,74 +206,85 @@ def solve_task(task):
     def min_capture_rule(model):
         return (
             sum(model.carbon_capture[f, t] for f in factories for t in time)
-            >= minimum_carbon_capture
+            >= required_capture
         )
 
     # (3)
     def capture_limitation_rule_task1(model, f, t):
-        return model.carbon_capture[f, t] <= min(capture_limitation, co2_prod[f][t])
+        return model.carbon_capture[f, t] <= min(capture_capacity, co2_production[f][t])
 
     # (3) task2
     def capture_limitation_rule_task2(model, f, t):
         return model.carbon_capture[f, t] <= sum(
-            model.capture_level[f, c] * setup_levels_capture[c]["capacity"]
-            for c in capture_level_opt
+            model.capture_level[f, cl] * setup_capture[cl]["capacity"]
+            for cl in capture_level
         )
 
+    # (4) task 2
     def capture_limitation_rule_task2_2(model, f, t):
-        return model.carbon_capture[f, t] <= co2_prod[f][t]
-
-    # (4)
-    def storage_limitation_rule_task1(model, f, t):
-        return model.storage_amount[f, t] <= storage_limitation
-
-    # (4) task2
-    def storage_limitation_rule_task2(model, f, t):
-        return model.storage_amount[f, t] <= sum(
-            model.storage_level[f, s] * setup_levels_storage[s].get("capacity")
-            for s in storage_level_opt
-        )
+        return model.carbon_capture[f, t] <= co2_production[f][t]
 
     # (5)
-    def pipeline_limitation_rule_task1(model, f, t, p):
-        return model.pipeline_amount[f, t, p] <= pipeline_limitation
+    def storage_limitation_rule_task1(model, f, t):
+        return model.storage_amount[f, t] <= storage_capacity
 
     # (5) task2
-    def pipeline_limitation_rule_task2(model, f, t, p):
-        return model.pipeline_amount[f, t, p] <= sum(
-            model.pipeline_level[f, p, pi] * setup_levels_pipeline[pi].get("capacity")
-            for pi in pipeline_level_opt
+    def storage_limitation_rule_task2(model, f, t):
+        return model.storage_amount[f, t] <= sum(
+            model.storage_level[f, sl] * setup_storage[sl].get("capacity")
+            for sl in storage_level
         )
 
     # (6)
-    def capture_constraint_rule(model, f, t):
+    def pipeline_limitation_rule_task1(model, f, t, p):
+        return model.pipeline_amount[f, t, p] <= pipeline_capacity
+
+    # (6) task2
+    def pipeline_limitation_rule_task2(model, f, t, p):
+        return model.pipeline_amount[f, t, p] <= sum(
+            model.pipeline_level[f, p, pl] * setup_pipeline[pl].get("capacity")
+            for pl in pipeline_level
+        )
+
+    # (7)
+    def storage_amount_rule(model, f, t):
         return model.storage_amount[f, t] == model.carbon_capture[f, t] + (
             model.storage_amount[f, t - 1] if t > 1 else initial_storage
         ) - sum(model.pipeline_amount[f, t, p] for p in ports)
 
-    # (7) task 2
+    # (8) task 2
     def capture_level_rule(model, f):
-        return sum(model.capture_level[f, c] for c in capture_level_opt) == 1
+        return sum(model.capture_level[f, cl] for cl in capture_level) == 1
 
-    # (8)
+    # (9) task 2
     def storage_level_rule(model, f):
-        return sum(model.storage_level[f, s] for s in storage_level_opt) == 1
+        return sum(model.storage_level[f, sl] for sl in storage_level) == 1
 
-    # (9)
+    # (10) task 2
     def pipeline_level_rule(model, f, p):
-        return sum(model.pipeline_level[f, p, pi] for pi in pipeline_level_opt) == 1
+        return sum(model.pipeline_level[f, p, pl] for pl in pipeline_level) == 1
 
-    # (10) task 3 --> kan ikke shippe mer co2 enn kapasiteten til de brukte skipene
+    # (11) task 3
     def ship_capacity_rule(model, t, p):
         return model.amount_shipped[t, p] <= model.ship[t, p] * ship_capacity
 
-    # (11) task 3 --> regne ut mengde CO2 i porten
-    def port_storage_balance_rule(model, t, p):
-        return
+    # (12) task 3
+    def port_storage_capacity_rule(model, t, p):
+        return model.port_storage[t, p] <= port_capacity[p]
 
-    # (12) task 3 --> ikke overskride maks kapasitet per port
-    def port_storage_limitation_rule(model, t, p):
-        return model.port_storage[t, p] <= pipeline_storage_capacity[p]
+    # (13) task 3
+    def port_storage_balance_rule(model, f, t, p):
+        return (
+            model.port_storage[t, p] == model.port_storage[t - 1, p]
+            if p > 1
+            else inital_port_storage
+            + model.pipeline_amount[f, t, p]
+            - model.amount_shipped[t, p]
+        )
+
+    # (14) task 4
+    def shipped_amount_rule(model, t, p):
+        return model.amount_shipped[t, p] <= model.port_storage[t, p]
 
     # All tasks Constraints
     # (2)
