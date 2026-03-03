@@ -417,11 +417,20 @@ def print_solution(task):
     print()
     print()
     try:
+        print(
+            f"Total amount shipped: {sum(value(task.amount_shipped[t, p]) for t in time for p in ports)}"
+        )
+        print()
+        print()
+    except AttributeError or TypeError:
+        pass
+    try:
         for p in ports:
             print(
                 f"Total ships used for port {p}: {sum(value(task.ship[t, p]) for t in time)}"
             )
-
+        print()
+        print()
     except AttributeError or TypeError:
         pass
     print()
