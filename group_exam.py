@@ -293,16 +293,6 @@ def solve_task(task):
             - model.amount_shipped[t, p]
         )
 
-    # (14) task 3
-    def total_shipped_rule(model):
-        return sum(model.amount_shipped[t, p] for t in time for p in ports) == sum(
-            model.carbon_capture[f, t] for f in factories for t in time
-        )
-
-    # (14) task 3
-    # def shipped_amount_rule(model, t, p):
-    #     return model.amount_shipped[t, p] <= model.port_storage[t, p]
-
     # All tasks Constraints
     # (2)
     model.minimum_capture_constraint = Constraint(rule=min_capture_rule)
@@ -371,10 +361,7 @@ def solve_task(task):
             model.port_storage_definition = Constraint(
                 time, ports, rule=port_storage_balance_rule
             )
-            # model.shipped_amount_constraint = Constraint(
-            #     time, ports, rule=shipped_amount_rule
-            # )
-            model.total_shipped_constraint = Constraint(rule=total_shipped_rule)
+
     SolverFactory("cbc").solve(model)
     return model
 
